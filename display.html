@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>실시간 질문 현황</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #08080f;
+    --surface: #12121a;
+    --border: #22223a;
+    --accent: #7c6dfa;
+    --accent2: #a78bfa;
+    --text: #f0f0f8;
+    --muted: #55556a;
+    --new: #34d399;
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'Noto Sans KR', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    color: var(--text);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 80% 10%, rgba(124,109,250,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 10% 90%, rgba(167,139,250,0.04) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 36px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo-area {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .live-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--new);
+    animation: livepulse 1.5s infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes livepulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0.5); }
+    50% { box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .q-count {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .q-count span {
+    color: var(--accent2);
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .clear-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: all 0.2s;
+  }
+  .clear-btn:hover { border-color: #ff6b6b; color: #ff6b6b; }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 왼쪽: 대기 중 질문 */
+  .queue-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-header .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .questions-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .questions-list::-webkit-scrollbar { width: 4px; }
+  .questions-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .q-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    animation: slideIn 0.35s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .q-item:hover {
+    border-color: var(--accent);
+    background: rgba(124,109,250,0.06);
+  }
+
+  .q-item.new {
+    border-color: rgba(52,211,153,0.4);
+  }
+
+  .q-num {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 500;
+    min-width: 20px;
+    margin-top: 2px;
+  }
+
+  .q-text {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+    flex: 1;
+    color: var(--text);
+  }
+
+  .q-time {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+
+  .show-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    white-space: nowrap;
+    align-self: flex-start;
+    transition: opacity 0.2s;
+    flex-shrink: 0;
+  }
+  .show-btn:hover { opacity: 0.8; }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--muted);
+    gap: 10px;
+  }
+  .empty-state .icon { font-size: 32px; }
+  .empty-state p { font-size: 13px; font-weight: 300; }
+
+  /* 오른쪽: 현재 표시 중인 질문 */
+  .display-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .spotlight {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    text-align: center;
+    position: relative;
+  }
+
+  .spotlight-empty {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 300;
+  }
+
+  .spotlight-empty .icon { font-size: 36px; margin-bottom: 12px; }
+
+  .spotlight-q {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    animation: appear 0.5s ease;
+  }
+
+  @keyframes appear {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .spotlight-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--accent2);
+    text-transform: uppercase;
+  }
+
+  .spotlight-text {
+    font-size: clamp(20px, 3vw, 32px);
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--text);
+    background: linear-gradient(135deg, #fff 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    word-break: keep-all;
+  }
+
+  .spotlight-anon {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .done-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+  .done-btn:hover { border-color: var(--new); color: var(--new); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div class="live-dot"></div>
+    <h1>실시간 익명 질문</h1>
+  </div>
+  <div class="header-right">
+    <div class="q-count">총 <span id="totalCount">0</span>개의 질문</div>
+    <button class="clear-btn" onclick="clearShown()">완료된 질문 지우기</button>
+  </div>
+</header>
+
+<main>
+  <!-- 왼쪽: 대기 질문 목록 -->
+  <div class="queue-panel">
+    <div class="panel-header">
+      <div class="dot"></div>
+      대기 중인 질문
+    </div>
+    <div class="questions-list" id="questionsList">
+      <div class="empty-state" id="emptyState">
+        <div class="icon">📭</div>
+        <p>아직 질문이 없어요</p>
+        <p>QR코드를 스캔해 질문해 주세요!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오른쪽: 현재 표시 중 -->
+  <div class="display-panel">
+    <div class="panel-header">
+      <div class="dot" style="background: var(--new)"></div>
+      지금 화면에 표시 중
+    </div>
+    <div class="spotlight">
+      <div class="spotlight-empty" id="spotlightEmpty">
+        <div class="icon">🎤</div>
+        <p>왼쪽에서 질문을 선택하면<br>여기에 크게 표시돼요</p>
+      </div>
+      <div class="spotlight-q" id="spotlightQ">
+        <div class="spotlight-label">✦ 질문 ✦</div>
+        <div class="spotlight-text" id="spotlightText"></div>
+        <div class="spotlight-anon">🔒 익명</div>
+        <button class="done-btn" onclick="clearSpotlight()">✓ 답변 완료</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ⚠️ index.html과 동일한 Firebase 설정 입력
+  const firebaseConfig = {
+  apiKey: "AIzaSyCbT_r90CKmQkjanP4Qicto_MGIxzRmcQo",
+  authDomain: "sebang-qna.firebaseapp.com",
+  databaseURL: "https://sebang-qna-default-rtdb.firebaseio.com",
+  projectId: "sebang-qna",
+  storageBucket: "sebang-qna.firebasestorage.app",
+  messagingSenderId: "1042963305350",
+  appId: "1:1042963305350:web:72e6cc1dc9c54b3ce0d207",
+  measurementId: "G-D66MYKWHJ9"
+};
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const qRef = ref(db, 'questions');
+
+  let currentSpotlightKey = null;
+  let allQuestions = {};
+
+  onValue(qRef, (snapshot) => {
+    allQuestions = snapshot.val() || {};
+    renderList();
+  });
+
+  function renderList() {
+    const list = document.getElementById('questionsList');
+    const empty = document.getElementById('emptyState');
+    const entries = Object.entries(allQuestions).filter(([, v]) => !v.done);
+    
+    document.getElementById('totalCount').textContent = Object.keys(allQuestions).length;
+
+    // 기존 카드 제거 (empty state 제외)
+    list.querySelectorAll('.q-item').forEach(el => el.remove());
+
+    if (entries.length === 0) {
+      empty.style.display = 'flex';
+      return;
+    }
+    empty.style.display = 'none';
+
+    // 최신순 정렬
+    entries.sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+
+    entries.forEach(([key, val], i) => {
+      const div = document.createElement('div');
+      div.className = 'q-item' + (i === 0 ? ' new' : '');
+      div.innerHTML = `
+        <div class="q-num">${entries.length - i}</div>
+        <div class="q-text">${escapeHtml(val.text)}</div>
+        <button class="show-btn" onclick="window.showSpotlight('${key}', \`${escapeHtml(val.text)}\`)">화면에 띄우기</button>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  window.showSpotlight = (key, text) => {
+    currentSpotlightKey = key;
+    document.getElementById('spotlightEmpty').style.display = 'none';
+    const sq = document.getElementById('spotlightQ');
+    sq.style.display = 'flex';
+    document.getElementById('spotlightText').textContent = text;
+  };
+
+  window.clearSpotlight = () => {
+    if (currentSpotlightKey) {
+      update(ref(db, 'questions/' + currentSpotlightKey), { done: true });
+    }
+    document.getElementById('spotlightQ').style.display = 'none';
+    document.getElementById('spotlightEmpty').style.display = 'flex';
+    currentSpotlightKey = null;
+  };
+
+  window.clearShown = () => {
+    const doneKeys = Object.entries(allQuestions)
+      .filter(([, v]) => v.done)
+      .map(([k]) => k);
+    doneKeys.forEach(k => remove(ref(db, 'questions/' + k)));
+  };
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+              .replace(/"/g,'&quot;').replace(/`/g,'&#96;').replace(/'/g,'&#39;');
+  }
+</script>
+</body>
+</html>
